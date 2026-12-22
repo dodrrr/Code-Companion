@@ -5,6 +5,8 @@ export const COMPLETIONS_PER_FREEZE = 14;
 export interface ChainCheckIn {
   status: 'done' | 'minimum';
   recordedAt: string;
+  /** Optional user-entered local HH:mm on the keyed day. */
+  completedAt?: string;
   /** JavaScript getTimezoneOffset convention: UTC minus local time, in minutes. */
   timezoneOffsetMinutes: number;
   retrospective: boolean;
@@ -261,7 +263,7 @@ function normalizeCheckIns(value: unknown, completed: string[], minimum: string[
       || typeof entry.retrospective !== 'boolean') return [];
     // Recompute this flag from the stored instant and offset, never today's zone.
     const localDate = new Date(Date.parse(entry.recordedAt) - entry.timezoneOffsetMinutes! * 60_000).toISOString().slice(0, 10);
-    return [[date, { status: entry.status, recordedAt: entry.recordedAt, timezoneOffsetMinutes: entry.timezoneOffsetMinutes!, retrospective: localDate !== date }]];
+    return [[date, { status: entry.status, ...(validCompletionTime(entry.completedAt) ? { completedAt: entry.completedAt } : {}), recordedAt: entry.recordedAt, timezoneOffsetMinutes: entry.timezoneOffsetMinutes!, retrospective: localDate !== date }]];
   }));
 }
 
@@ -444,4 +446,33 @@ export function applyDayStatus(
       freezeRecoveryCountedDates: Array.from(freezeRecoveryCountedDates),
     },
   };
+}
+
+
+// Wall-clock time on the habit date, independent of later timezone changes.
+export function validCompletionTime(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function editCheckIn(chain: Chain, date: string, status: DayStatus, time: string, now = new Date()): DayStatusResult {
+  const earliest = new Date(now);
+  earliest.setDate(now.getDate() - 3);
+  const reject = { accepted: false, changed: false, chain } as const;
+  if (!isDateKey(date) || date < chain.createdAt || date < toLocalDateString(earliest) || date > toLocalDateString(now)) return reject;
+  if (time) {
+    if (!validCompletionTime(time) || (status !== 'done' && status !== 'minimum')) return reject;
+    const instant = new Date(date + 'T' + time + ':00');
+    if (!Number.isFinite(instant.getTime()) || instant > now || instant.getHours() !== Number(time.slice(0, 2))
+      || instant.getMinutes() !== Number(time.slice(3))) return reject;
+  }
+  const result = applyDayStatus(chain, date, status, now.toISOString(), now.getTimezoneOffset());
+  if (!result.accepted || (status !== 'done' && status !== 'minimum')) return result;
+  const entry = result.chain.checkIns?.[date];
+  if (!entry && !time) return result;
+  const checkIn: ChainCheckIn = entry ? { ...entry } : {
+    status, recordedAt: now.toISOString(), timezoneOffsetMinutes: now.getTimezoneOffset(), retrospective: date !== toLocalDateString(now),
+  };
+  if (time) checkIn.completedAt = time;
+  else delete checkIn.completedAt;
+  return { accepted: true, changed: true, chain: { ...result.chain, checkIns: { ...result.chain.checkIns, [date]: checkIn } } };
 }
