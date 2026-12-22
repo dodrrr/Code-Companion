@@ -1,4 +1,4 @@
-import { getTodayStr, isDateKey, type Chain, type ChainScheduleRevision } from './chains.ts';
+import { validCompletionTime, getTodayStr, isDateKey, type Chain, type ChainScheduleRevision } from './chains.ts';
 import { focusLogOccurrenceKey, type FocusLogEntry } from './plan.ts';
 
 export type RhythmPeriod = 7 | 28 | 90;
@@ -153,8 +153,8 @@ export function buildChainRhythm(chain: Chain, {
       continue;
     }
     const local = new Date(Date.parse(entry.recordedAt) - entry.timezoneOffsetMinutes * 60_000);
-    if (entry.retrospective || local.toISOString().slice(0, 10) !== date) { retrospectiveCount += 1; continue; }
-    const hour = local.getUTCHours();
+    if (!validCompletionTime(entry.completedAt) && (entry.retrospective || local.toISOString().slice(0, 10) !== date)) { retrospectiveCount += 1; continue; }
+    const hour = validCompletionTime(entry.completedAt) ? Number(entry.completedAt.slice(0, 2)) : local.getUTCHours();
     const key = hour < 6 ? 'night' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
     buckets.find((bucket) => bucket.key === key)!.count += 1;
     sampleCount += 1;
@@ -183,3 +183,4 @@ export function buildChainRhythm(chain: Chain, {
     checkIns: { sampleCount, missingCount, retrospectiveCount, buckets, mostCommonLabel }, focus,
   };
 }
+
