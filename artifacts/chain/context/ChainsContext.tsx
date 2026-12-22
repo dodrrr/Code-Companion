@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   applyDayStatus,
+  editCheckIn,
   decodeChains,
   getNextCompletionStatus,
   getTodayStr,
@@ -33,7 +34,7 @@ interface ChainsContextValue {
   updateChainRestDays: (id: string, restDays: number[]) => Promise<ChainMutationResult>;
   updateChainCadence: (id: string, cadence: Chain['cadence'], weeklyTarget?: number) => Promise<ChainMutationResult>;
   updateChainMinimumLabel: (id: string, label: string) => Promise<ChainMutationResult>;
-  setDayStatus: (id: string, date: string, status: DayStatus) => Promise<ChainMutationResult>;
+  setDayStatus: (id: string, date: string, status: DayStatus, time?: string) => Promise<ChainMutationResult>;
   toggleToday: (id: string) => Promise<ChainMutationResult>;
   useFreeze: (id: string) => Promise<ChainMutationResult>;
   isCompletedToday: (chain: Chain) => boolean;
@@ -212,11 +213,11 @@ export function ChainsProvider({ children }: { children: React.ReactNode }) {
     return persist(chainsRef.current.map((chain) => chain.id === id ? { ...chain, minimumLabel: nextLabel } : chain), 'chains.updateMinimumLabel');
   }
 
-  async function setDayStatus(id: string, date: string, status: DayStatus): Promise<ChainMutationResult> {
+  async function setDayStatus(id: string, date: string, status: DayStatus, time?: string): Promise<ChainMutationResult> {
     const current = chainsRef.current;
     const target = current.find((chain) => chain.id === id);
     if (!target) return { status: 'rejected' };
-    const result = applyDayStatus(target, date, status);
+    const result = time === undefined ? applyDayStatus(target, date, status) : editCheckIn(target, date, status, time);
     if (!result.accepted) return { status: 'rejected' };
     if (!result.changed) return { status: 'persisted' };
     return persist(current.map((chain) => (chain.id === id ? result.chain : chain)), 'chains.setDayStatus');
@@ -270,3 +271,4 @@ export function useChains() {
   if (!ctx) throw new Error('useChains must be used within ChainsProvider');
   return ctx;
 }
+
