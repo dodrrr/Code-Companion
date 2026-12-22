@@ -179,12 +179,12 @@ function CheckInTimes({ rhythm, accent }: { rhythm: Rhythm; accent: string }) {
   const { checkIns } = rhythm;
   const largest = Math.max(1, ...checkIns.buckets.map((bucket) => bucket.count));
   return <Surface style={styles.section}>
-    <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: colors.foreground }]}>Check-in times</Text>
-    <Text style={[TYPE.body, { color: colors.mutedForeground }]}>When you recorded an action in Chain. This is not a measurement of when you did the habit.</Text>
+    <Text accessibilityRole="header" style={[TYPE.sectionTitle, { color: colors.foreground }]}>Habit times</Text>
+    <Text style={[TYPE.body, { color: colors.mutedForeground }]}>Uses the time you entered, or the time you checked in on the same day.</Text>
     {checkIns.sampleCount === 0 ? <View style={styles.emptyBlock}>
       <Ionicons name="time-outline" size={24} color={colors.mutedForeground} />
       <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>Your pattern starts here</Text>
-      <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>New same-day check-ins will build this view. Older entries stay in your history without an invented time.</Text>
+      <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>Log today or add a time to a previous day to see your pattern.</Text>
     </View> : <>
       {checkIns.buckets.map((bucket) => <CountBar
         key={bucket.key}
@@ -194,15 +194,15 @@ function CheckInTimes({ rhythm, accent }: { rhythm: Rhythm; accent: string }) {
         color={accent}
       />)}
       <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>
-        Based on {countLabel(checkIns.sampleCount, 'same-day check-in')} with a recorded local time.
+        Based on {countLabel(checkIns.sampleCount, 'timed entry', 'timed entries')} with a recorded local time.
       </Text>
       {checkIns.mostCommonLabel ? <Text style={[TYPE.bodyStrong, { color: colors.foreground }]}>
-        Most common check-in window: {checkIns.mostCommonLabel.toLowerCase()}.
+        Most common time: {checkIns.mostCommonLabel.toLowerCase()}.
       </Text> : <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>No clear timing pattern yet.</Text>}
     </>}
     {checkIns.missingCount > 0 || checkIns.retrospectiveCount > 0 ? <View style={[styles.dividerBlock, { borderColor: colors.border }]}>
       {checkIns.missingCount > 0 && <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>{countLabel(checkIns.missingCount, 'entry', 'entries')} without a reliable local check-in time.</Text>}
-      {checkIns.retrospectiveCount > 0 && <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>{countLabel(checkIns.retrospectiveCount, 'entry', 'entries')} logged for a previous day.</Text>}
+      {checkIns.retrospectiveCount > 0 && <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>{countLabel(checkIns.retrospectiveCount, 'entry', 'entries')} logged for a previous day without a time.</Text>}
       <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>These entries count toward your recorded actions, but are excluded from the time pattern.</Text>
     </View> : null}
   </Surface>;
@@ -341,7 +341,7 @@ export default function RhythmScreen() {
           <Text style={[TYPE.caption, { color: colors.mutedForeground }]}>Totals use the history still saved on this device. Earlier versions may not have retained every older session.</Text>
         </>}
       </Surface>
-      <Text style={[TYPE.caption, styles.footnote, { color: colors.mutedForeground }]}>Saved on this device. The period follows local calendar dates; check-in times use the local time saved with each new entry.</Text>
+      <Text style={[TYPE.caption, styles.footnote, { color: colors.mutedForeground }]}>Saved on this device. The period follows local calendar dates; times follow the local clock of each entry.</Text>
     </ScrollView>}
   </AmbientScreen>;
 }
@@ -374,3 +374,4 @@ const styles = StyleSheet.create({
   screenNotice: { flex: 1, justifyContent: 'center', padding: SPACE.xl, gap: SPACE.md },
   footnote: { paddingHorizontal: SPACE.xxs },
 });
+
