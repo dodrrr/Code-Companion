@@ -1,3 +1,4 @@
+import CheckInSheet, { yesterdayKey } from '@/components/CheckInSheet';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
@@ -213,6 +214,7 @@ export default function ChainDetailScreen() {
     getRemainingFreezeTokens,
     isReady,
   } = useChains();
+  const [editDate, setEditDate] = useState<string>();
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(null);
@@ -452,25 +454,14 @@ export default function ChainDetailScreen() {
     playFeedback('light');
   }
 
-  function handleSelectDay(date: string) {
-    if (!chain) return;
-    const prettyDate = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
-      weekday: 'long', month: 'long', day: 'numeric',
-    });
-    const note = isWeekly && chain.frozenDates.includes(date)
-      ? `${prettyDate}\nThis saved freeze does not count towards your weekly goal. Replacing or clearing it returns its credit, up to the two-credit limit.`
-      : prettyDate;
-    Alert.alert('Update day', note, [
-      { text: 'Done', onPress: () => { void applyDayStatus(date, 'done'); } },
-      { text: 'Minimum version', onPress: () => { void applyDayStatus(date, 'minimum'); } },
-      ...(!isWeekly ? [{ text: 'Freeze', onPress: () => { void applyDayStatus(date, 'frozen'); } }] : []),
-      { text: isWeekly ? 'Clear entry' : 'Missed', style: 'destructive', onPress: () => { void applyDayStatus(date, 'missed'); } },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }
+  const yesterday = yesterdayKey(todayKey);
+  const missedYesterday = yesterday >= chain.createdAt && !isWeekly && !isRestDay(chain, yesterday)
+    && !chain.completedDates.includes(yesterday) && !chain.minimumDates.includes(yesterday)
+    && !chain.frozenDates.includes(yesterday);
 
   return (
     <AmbientScreen color={chain.color} style={styles.root}>
+      {editDate && <CheckInSheet key={editDate} chain={chain} date={editDate} close={() => setEditDate(undefined)} switchDate={setEditDate} />}
       {/* Nav bar */}
       <View style={[styles.navBar, { paddingTop: topPad + 4 }]}>
         <AnimatedPressable
@@ -497,6 +488,9 @@ export default function ChainDetailScreen() {
         </View>
 
         <SectionLabel>TODAY</SectionLabel>
+        {missedYesterday && <Pressable accessibilityRole="button" onPress={() => setEditDate(yesterday)} style={{ paddingVertical: 12 }}>
+          <Text style={{ color: colors.mutedForeground, textAlign: 'center' }}>Completed yesterday?</Text>
+        </Pressable>}
         {!restingToday && (
           <Text style={[styles.todayStatus, { color: colors.mutedForeground }]}>
             {done ? 'Full version logged. Tap below to undo.'
@@ -520,6 +514,8 @@ export default function ChainDetailScreen() {
           <View style={styles.actionRow}>
             <AnimatedPressable
               onPress={handleToggle}
+            accessibilityHint="Hold to edit completion time or yesterday."
+            onLongPress={() => { playFeedback('selection'); setEditDate(getTodayStr()); }}
               accessibilityRole="button"
               accessibilityLabel={done ? `Remove today's completion for ${chain.name}` : commitment.status === 'minimum' ? `Upgrade today's minimum to a full completion for ${chain.name}` : isWeekly && commitment.weeklyTargetMet ? `Log an optional extra day for ${chain.name}` : `Mark ${chain.name} done today`}
               accessibilityState={{ selected: done }}
@@ -631,8 +627,8 @@ export default function ChainDetailScreen() {
                 <Ionicons name="chevron-forward" size={18} color={colors.foreground} />
               </AnimatedPressable>
             </View>
-            <CalendarGrid chain={chain} month={month} onSelectDay={handleSelectDay} />
-            <Text style={[styles.calendarHint, { color: colors.mutedForeground }]}>Tap today or the previous 3 days to update</Text>
+            <CalendarGrid chain={chain} month={month} onSelectDay={setEditDate} />
+            <Text style={[styles.calendarHint, { color: colors.mutedForeground }]}>Tap today or the previous 3 days to edit status and time</Text>
           </View>
           {/* Legend */}
           <View style={styles.legend}>
@@ -1051,3 +1047,4 @@ const styles = StyleSheet.create({
     marginTop: SPACE.xxs,
   },
 });
+
