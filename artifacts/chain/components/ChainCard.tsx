@@ -1,3 +1,4 @@
+import CheckInSheet from '@/components/CheckInSheet';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -51,6 +52,7 @@ export default function ChainCard({ chain }: Props) {
 
   const [celebratingMilestone, setCelebratingMilestone] = useState<number | null>(null);
   const [celebratingExtra, setCelebratingExtra] = useState<number | null>(null);
+  const [editDate, setEditDate] = useState<string>();
   const [mutationBusy, setMutationBusy] = useState(false);
   const mutationBusyRef = useRef(false);
   const prevDoneRef = useRef(keptToday);
@@ -146,6 +148,7 @@ export default function ChainCard({ chain }: Props) {
 
   return (
     <>
+      {editDate && <CheckInSheet key={editDate} chain={chain} date={editDate} close={() => setEditDate(undefined)} switchDate={setEditDate} />}
       <Surface accentColor={chain.color} style={styles.card}>
         <View style={[styles.stripe, { backgroundColor: chain.color }]} />
         <AnimatedPressable
@@ -206,6 +209,8 @@ export default function ChainCard({ chain }: Props) {
             accessibilityState={{ checked: done ? true : minimum ? 'mixed' : false, disabled: restingToday || mutationBusy, busy: mutationBusy }}
             disabled={restingToday || mutationBusy}
             onPress={handleCheck}
+            accessibilityHint="Hold to edit completion time or yesterday."
+            onLongPress={() => { playFeedback('selection'); setEditDate(getTodayStr()); }}
             scaleTo={0.94}
             style={[
               styles.checkButton,
@@ -287,3 +292,4 @@ const styles = StyleSheet.create({
   },
   weeklyProgress: { ...TYPE.metadata, minHeight: 15, textAlign: 'center' },
 });
+
